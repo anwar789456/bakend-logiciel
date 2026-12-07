@@ -846,7 +846,7 @@ const uploadLogo = async (req, res) => {
 // Get uploaded logo
 const getLogo = async (req, res) => {
   try {
-    const logoName = req.params.logoName;
+    const logoName = path.basename(req.params.logoName);
     const logoPath = path.join(__dirname, '..', 'uploads', 'logos', logoName);
     
     if (!fs.existsSync(logoPath)) {

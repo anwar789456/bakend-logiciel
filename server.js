@@ -6,6 +6,10 @@ const cors = require('cors');
 const http = require('http');
 const { Server } = require('socket.io');
 
+const { requireAuth, requireSocketAuth } = require('./middleware/auth');
+const { getMe } = require('./controllers/authController');
+const AuthRouter = require('./routes/authRoutes');
+const PublicRouter = require('./routes/publicRoutes');
 const ProductRouter = require('./routes/productRoutes');
 const CommandeRouter = require('./routes/commandeRouter');
 const messageRouter = require('./routes/messageRouter');
@@ -43,7 +47,14 @@ const BonReceptionCompteurRouter = require('./routes/bonReceptionCompteurRouter'
 const EtatReglementsFournisseurRouter = require('./routes/etatReglementsFournisseurRoutes');
 const initChangeStreams = require('./initChangeStreams');
 
+if (!process.env.JWT_SECRET) {
+  console.error('JWT_SECRET is missing from .env (see .env.example)');
+  process.exit(1);
+}
+
 const app = express();
+// nginx runs on the same machine; needed to see the real client IP
+app.set('trust proxy', 'loopback');
 app.use(cors());
 const PORT = process.env.PORT;
 
@@ -64,7 +75,8 @@ const io = new Server(server, {
 // Make io accessible throughout the app
 app.set('io', io);
 
-// Socket.io connection handling
+// Socket.io connection handling (logged-in users only)
+io.use(requireSocketAuth);
 io.on('connection', (socket) => {
   console.log('Client connected:', socket.id);
   
@@ -84,7 +96,13 @@ connectDB().then((connections) => {
   console.error('Failed to connect to database:', err);
 });
 
-// Routes
+// Routes that work without logging in
+app.use(AuthRouter);
+app.use(PublicRouter);
+
+// Every route below requires a valid token
+app.use(requireAuth);
+app.get('/admin/api/logiciel/me', getMe);
 app.use(ProductRouter);
 app.use(CommandeRouter);
 app.use(messageRouter);

@@ -1,4 +1,5 @@
 const userModel = require('../models/userModel');
+const { hashPassword } = require('../utils/passwords');
 
 // Helper function to get the initialized model
 const getUserModel = () => {
@@ -22,7 +23,7 @@ const createUser = async (req, res) => {
     try {
         const { userID, username, password, role, img_url, bank, access_routes } = req.body;
         
-        if (!username || !password) {
+        if (!username || typeof password !== 'string' || !password) {
             return res.status(400).json({ message: 'Username and password are required' });
         }
         
@@ -30,7 +31,7 @@ const createUser = async (req, res) => {
         const newUser = new User({
             userID,
             username,
-            password,
+            password: await hashPassword(password),
             role,
             img_url,
             bank,
@@ -63,16 +64,33 @@ const getUserById = async (req, res) => {
     }
 };
 
-// Update a user by ID
+// Update a user by ID. Admins can edit anyone; other users only their own profile.
 const updateUserById = async (req, res) => {
     try {
         const { id } = req.params;
         const { userID, username, password, role, img_url, bank, access_routes } = req.body;
+        const isAdmin = req.user.role === 'admin';
+
+        if (!isAdmin && String(req.user._id) !== id) {
+            return res.status(403).json({ message: 'Admin access required' });
+        }
+        
+        const updates = { username, img_url, bank };
+        if (isAdmin) {
+            Object.assign(updates, { userID, role, access_routes });
+        }
+        // An empty password means "keep the current one"
+        if (password) {
+            if (typeof password !== 'string') {
+                return res.status(400).json({ message: 'Invalid password' });
+            }
+            updates.password = await hashPassword(password);
+        }
         
         const User = getUserModel();
         const updatedUser = await User.findByIdAndUpdate(
             id,
-            { userID, username, password, role, img_url, bank, access_routes },
+            updates,
             { new: true, runValidators: true }
         );
         

@@ -4,7 +4,7 @@ const { getConnections } = require('../config/db');
 const userSchema = new mongoose.Schema({
     userID: String,
     username: String,
-    password: String,
+    password: { type: String, select: false },
     role: String,
     img_url: String,
     bank: String,
@@ -12,7 +12,16 @@ const userSchema = new mongoose.Schema({
         access_route: String,
         access_right: String
     }]
-}, { timestamps: true });
+}, {
+    timestamps: true,
+    // Never send the password in an API response or socket event
+    toJSON: {
+        transform: (doc, json) => {
+            delete json.password;
+            return json;
+        }
+    }
+});
 
 // This model will be initialized after the database connections are established
 let User;
